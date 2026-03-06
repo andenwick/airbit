@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Airbit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Instrument+Serif&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0e0e; --surface: #0a0a0a; --border: #1a1a1a;
+    --text-dim: #444; --text-mid: #666; --text-bright: #ccc;
+    --preamble: #8a7e5a; --sfd: #6e8a5a; --dest: #5b9a6f;
+    --src: #c96b5a; --type: #6b7ac9; --payload: #c9a85a;
+    --baseline: #3a3a3a;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg); color: #999;
+    font-family: 'DM Mono', monospace;
+    display: flex; flex-direction: column; align-items: center;
+    min-height: 100vh; padding: 40px 20px 60px;
+  }
+  header { text-align: center; margin-bottom: 28px; }
+  h1 {
+    font-family: 'Instrument Serif', serif;
+    font-size: 2.8rem; font-weight: 400; color: #e8e4e0; line-height: 1.1; letter-spacing: -0.5px;
+  }
+  .subtitle {
+    font-size: 0.65rem; font-weight: 300; color: #5a534a;
+    margin-top: 10px; letter-spacing: 2.5px; text-transform: uppercase;
+  }
+  .packet-editor { width: 800px; margin-bottom: 8px; }
+  .packet-row { display: flex; align-items: center; margin-bottom: 5px; }
+  .field-label {
+    width: 110px; font-size: 0.6rem; font-weight: 300;
+    letter-spacing: 1px; text-transform: uppercase; flex-shrink: 0;
+  }
+  .field-bytes { display: flex; gap: 2px; flex-wrap: wrap; align-items: center; }
+  .byte-input {
+    width: 28px; height: 26px;
+    background: var(--surface); border: 1px solid var(--border); color: #777;
+    font-family: 'DM Mono', monospace; font-size: 0.65rem;
+    text-align: center; padding: 0; transition: border-color 0.15s, color 0.15s;
+  }
+  .byte-input:focus { outline: none; border-color: #444; color: var(--text-bright); }
+  .byte-input.readonly { color: #333; border-color: #141414; cursor: default; }
+  .byte-sep { color: #222; font-size: 0.6rem; margin: 0 1px; user-select: none; }
+  .field-hint { font-size: 0.55rem; color: #2a2a2a; margin-left: 8px; font-weight: 300; }
+  .msg-row { display: flex; align-items: center; margin-bottom: 8px; margin-top: 4px; width: 800px; }
+  .msg-input {
+    background: var(--surface); border: 1px solid #1e1a14; color: var(--payload);
+    font-family: 'DM Mono', monospace; font-size: 0.7rem;
+    padding: 5px 10px; height: 26px; flex: 1; max-width: 500px; transition: border-color 0.15s;
+  }
+  .msg-input:focus { outline: none; border-color: var(--payload); }
+  .msg-input::placeholder { color: #2a2a2a; }
+  .msg-hint { font-size: 0.55rem; color: #2a2a2a; margin-left: 10px; font-weight: 300; }
+  .packet-bar {
+    display: flex; width: 800px; height: 48px;
+    border: 1px solid var(--border); border-radius: 3px;
+    overflow: hidden; margin-bottom: 0; background: var(--surface);
+  }
+  .packet-seg {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    position: relative; border-right: 1px solid var(--border);
+    cursor: pointer; transition: background 0.15s; overflow: hidden;
+    min-width: 28px;
+  }
+  .packet-seg:last-child { border-right: none; }
+  .packet-seg:hover { background: rgba(255,255,255,0.03); }
+  .packet-seg.seg-active { background: rgba(255,255,255,0.04); }
+  .packet-seg .seg-label {
+    font-size: 0.55rem; font-weight: 300; letter-spacing: 1.2px;
+    text-transform: uppercase; white-space: nowrap; opacity: 0.8;
+  }
+  .packet-seg .seg-detail {
+    font-size: 0.45rem; opacity: 0.35; white-space: nowrap; margin-top: 1px;
+  }
+  .packet-seg .seg-progress {
+    position: absolute; left: 0; top: 0; bottom: 0;
+    background: currentColor; opacity: 0.06; pointer-events: none;
+  }
+  .field-edit-panel {
+    width: 800px; background: var(--surface);
+    border: 1px solid var(--border); border-top: none;
+    border-radius: 0 0 3px 3px;
+    padding: 10px 14px; display: none; align-items: center;
+    gap: 8px; flex-wrap: wrap;
+  }
+  .field-edit-panel.open { display: flex; }
+  .field-edit-panel .ep-label {
+    font-size: 0.6rem; font-weight: 300; letter-spacing: 1px;
+    text-transform: uppercase; min-width: 80px; opacity: 0.6;
+  }
+  .field-edit-panel .ep-hint {
+    font-size: 0.5rem; color: #2a2a2a; margin-left: 8px;
+  }
+    .binary-stream {
+    width: 800px; background: var(--surface); border: 1px solid var(--border);
+    padding: 8px 12px; margin-bottom: 14px;
+    font-size: 0.5rem; line-height: 1.5; letter-spacing: 0.8px; color: #333;
+    word-break: break-all; min-height: 32px; max-height: 80px; overflow-y: auto;
+  }
+  .canvas-wrap {
+    width: 800px; overflow: hidden; border: 1px solid var(--border);
+    position: relative; background: var(--surface);
+  }
+  canvas { display: block; cursor: col-resize; }
+  .controls {
+    margin-top: 18px; display: flex; gap: 10px; align-items: center;
+    flex-wrap: wrap; justify-content: center; width: 800px;
+  }
+  button {
+    background: transparent; color: var(--text-dim); border: 1px solid var(--border);
+    padding: 5px 14px; cursor: pointer;
+    font-family: 'DM Mono', monospace; font-size: 0.6rem;
+    letter-spacing: 1.5px; text-transform: uppercase; transition: all 0.15s ease;
+  }
+  button:hover { color: var(--text-bright); border-color: #444; }
+  button.active { color: var(--text-bright); border-color: #444; }
+  .speed-group {
+    display: flex; align-items: center; gap: 8px;
+    margin-left: 8px; padding-left: 12px; border-left: 1px solid var(--border);
+  }
+  .speed-label {
+    font-size: 0.55rem; color: var(--text-dim); letter-spacing: 1px;
+    text-transform: uppercase; font-weight: 300; min-width: 36px; text-align: right;
+  }
+  .speed-slider {
+    -webkit-appearance: none; appearance: none;
+    width: 120px; height: 2px; background: #222; border-radius: 1px; outline: none; cursor: pointer;
+  }
+  .speed-slider::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 10px; height: 10px; border-radius: 50%;
+    background: #555; border: none; cursor: pointer;
+  }
+  .speed-slider::-webkit-slider-thumb:hover { background: #888; }
+  .speed-slider::-moz-range-thumb {
+    width: 10px; height: 10px; border-radius: 50%; background: #555; border: none;
+  }
+  .legend {
+    margin-top: 20px; display: flex; gap: 14px; font-size: 0.55rem;
+    font-weight: 300; color: var(--text-dim); flex-wrap: wrap; justify-content: center;
+  }
+  .legend-item { display: flex; align-items: center; gap: 4px; }
+  .legend-line { width: 12px; height: 2px; }
+  .info {
+    margin-top: 20px; max-width: 600px; font-size: 0.55rem;
+    font-weight: 300; color: #2a2a2a; line-height: 1.8; text-align: center;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Airbit</h1>
+  <div class="subtitle">See how WiFi speaks in waves</div>
+</header>
+<div class="packet-bar" id="packetBar"></div>
+<div class="field-edit-panel" id="fieldEditPanel"></div>
+<div class="msg-row" id="msgRow" style="display:none">
+  <div class="field-label" style="color:var(--payload);opacity:0.6">Message</div>
+  <input class="msg-input" id="msgInput" type="text" value="Hi" placeholder="type anything&hellip;">
+  <span class="msg-hint" id="msgHint">payload auto-updates</span>
+</div>
+<div style="display:flex;align-items:center;gap:12px;width:800px;margin-bottom:14px;margin-top:8px;">
+  <div class="binary-stream" id="binaryStream" style="margin-bottom:0;flex:1"></div>
+  <div id="timer" style="font-size:0.75rem;color:#666;font-family:'DM Mono',monospace;white-space:nowrap;min-width:70px;text-align:right;">0.0 ms</div>
+</div>
+<div class="canvas-wrap" id="canvasWrap">
+  <canvas id="c" height="320"></canvas>
+</div>
+<canvas id="circuit" width="800" height="160" style="display:block;width:800px;border:1px solid var(--border);border-top:none;background:var(--surface);"></canvas>
+<div class="controls">
+  <button id="btnPlay" class="active">Pause</button>
+  <button id="btnStep">Step</button>
+  <button id="btnReset">Reset</button>
+  <button id="btnSound" title="Toggle sound" style="font-size:0.8rem;padding:4px 8px;line-height:1;">&#9834;</button>
+  <button id="btnRepeat">Repeat</button>
+  <div class="speed-group">
+    <span class="speed-label" id="speedLabel">1.0x</span>
+    <input type="range" class="speed-slider" id="speedSlider" min="0.1" max="3" step="0.1" value="1">
+  </div>
+  <div class="speed-group">
+    <span class="speed-label" id="zoomLabel">1.0x</span>
+    <input type="range" class="speed-slider" id="zoomSlider" min="1" max="4" step="0.25" value="1">
+    <span class="speed-label" style="min-width:auto">zoom</span>
+  </div>
+</div>
+
+<div class="info">
+  Type a message or click a packet field to edit. Preamble syncs the receiver. SFD marks data start.<br>
+  Steady tick = wave peak. Higher tick = phase shift. Subtle background = receiver's expected clock.
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+// Airbit — Phase Shift Keying visualizer
+//
+// Architecture:
+//   Single-file vanilla JS. No build step, no dependencies.
+//   Two <canvas> elements: waveform (scrollable, variable width) and
+//   circuit diagram (fixed 800×160). Background grid is cached to an
+//   offscreen canvas and only redrawn on wave rebuild. The main draw
+//   loop viewport-clips all rendering to the visible ~800px window
+//   for smooth playback even at 4× zoom (~9600px canvas).
+//
+//   Audio uses Web Audio API with short oscillator/noise bursts —
+//   no samples, no latency. Sound fires on wave-peak crossing
+//   (pre-computed array) plus a clock tick on each bit boundary.
+//
+//   Wave data is pre-computed into typed arrays (Float32Array) at
+//   build time. The animation loop only reads from these arrays —
+//   no trig in the hot path.
+//
+// Sections:
+//   CORE → AUDIO → PACKET FIELDS → PACKET BAR UI → WAVE DATA →
+//   BINARY STREAM → ANIMATION STATE → BACKGROUND CACHE →
+//   DRAW → CIRCUIT DIAGRAM → LOOP → CONTROLS → SCRUB → INIT
+// ═══════════════════════════════════════════════════════════════════
+
+// ── Core constants & DOM refs ──
+var canvas = document.getElementById('c');
+var ctx = canvas.getContext('2d');
+var H = canvas.height;       // wave canvas height (320px)
+var VIEW_W = 800;            // visible viewport width
+var BASE_PPB = 24;           // base pixels-per-bit (before zoom)
+var PIXELS_PER_BIT = 24;     // current pixels-per-bit (scaled by zoom)
+var zoom = 1;
+var W = 2400;                // total canvas width (recalculated on wave rebuild)
+var phaseShift = Math.PI;    // 180° phase shift for PSK
+var binaryStreamEl = document.getElementById('binaryStream');
+var canvasWrap = document.getElementById('canvasWrap');
+
+// ── Audio synthesis ──
+var audioCtx = null;
+var soundEnabled = false;
+
+function initAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+}
+
+// Soft mechanical tap — gentle, not fatiguing.
+// Like a quiet relay clicking. Easy to listen to on repeat.
+function playTick(isShifted) {
+  if (!audioCtx) return;
+  var t = audioCtx.currentTime;
+
+  var o = audioCtx.createOscillator();
+  var g = audioCtx.createGain();
+  o.connect(g); g.connect(audioCtx.destination);
+  o.type = 'sine';
+
+  if (isShifted) {
+    // Slightly lower, slightly longer — a soft "tok"
+    o.frequency.setValueAtTime(400, t);
+    o.frequency.exponentialRampToValueAtTime(200, t + 0.025);
+    g.gain.setValueAtTime(0.07, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
+    o.start(t); o.stop(t + 0.04);
+  } else {
+    // Quick soft "tick"
+    o.frequency.setValueAtTime(600, t);
+    o.frequency.exponentialRampToValueAtTime(350, t + 0.012);
+    g.gain.setValueAtTime(0.05, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.018);
+    o.start(t); o.stop(t + 0.022);
+  }
+}
+
+function playBitTick() {
+  if (!audioCtx) return;
+  var t = audioCtx.currentTime;
+  // Short noise burst = clock tick
+  var buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * 0.004), audioCtx.sampleRate);
+  var d = buf.getChannelData(0);
+  for (var i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 8);
+  var src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  var hp = audioCtx.createBiquadFilter();
+  hp.type = 'highpass'; hp.frequency.value = 3000;
+  var g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.08, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.006);
+  src.connect(hp); hp.connect(g); g.connect(audioCtx.destination);
+  src.start(t);
+}
+
+// ── Packet fields ──
+var fields = [
+  { id: 'preamble', label: 'Preamble', bytes: [0xAA,0xAA,0xAA,0xAA], color: '#8a7e5a', readonly: true, hint: 'sync pattern' },
+  { id: 'sfd', label: 'SFD', bytes: [0xAB], color: '#6e8a5a', readonly: true, hint: 'start frame' },
+  { id: 'dest', label: 'Dest MAC', bytes: [0xFF,0xFF,0xFF,0xFF,0xFF,0xFF], color: '#5b9a6f', readonly: false, hint: 'broadcast' },
+  { id: 'src', label: 'Source MAC', bytes: [0xA4,0x83,0xE7,0x1F,0x5C,0x02], color: '#c96b5a', readonly: false, hint: 'your device' },
+  { id: 'type', label: 'Type', bytes: [0x08,0x00], color: '#6b7ac9', readonly: false, hint: '0800=IPv4 0806=ARP' },
+  { id: 'payload', label: 'Payload', bytes: [0x48,0x69], color: '#c9a85a', readonly: false, hint: '"Hi"' }
+];
+
+var activeFieldId = null;
+
+function buildPacketBar() {
+  var bar = document.getElementById('packetBar');
+  while (bar.firstChild) bar.removeChild(bar.firstChild);
+  var totalBytes = 0;
+  fields.forEach(function(f) { totalBytes += f.bytes.length; });
+  fields.forEach(function(f) {
+    var seg = document.createElement('div');
+    seg.className = 'packet-seg';
+    seg.style.width = ((f.bytes.length / totalBytes) * 100) + '%';
+    seg.style.color = f.color;
+    seg.dataset.fieldId = f.id;
+
+    var lbl = document.createElement('div');
+    lbl.className = 'seg-label'; lbl.style.color = f.color;
+    lbl.textContent = f.label;
+    seg.appendChild(lbl);
+
+    var det = document.createElement('div');
+    det.className = 'seg-detail'; det.style.color = f.color;
+    det.textContent = f.bytes.length + (f.bytes.length === 1 ? ' byte' : ' bytes');
+    seg.appendChild(det);
+
+    var prog = document.createElement('div');
+    prog.className = 'seg-progress'; prog.style.width = '0%';
+    seg.appendChild(prog);
+
+    seg.addEventListener('click', function() {
+      toggleFieldEdit(f.id);
+    });
+    bar.appendChild(seg);
+  });
+}
+
+function toggleFieldEdit(fieldId) {
+  var panel = document.getElementById('fieldEditPanel');
+  var msgRow = document.getElementById('msgRow');
+  if (activeFieldId === fieldId) {
+    panel.classList.remove('open');
+    while (panel.firstChild) panel.removeChild(panel.firstChild);
+    msgRow.style.display = 'none';
+    activeFieldId = null;
+    updateBarActive();
+    return;
+  }
+  activeFieldId = fieldId;
+  updateBarActive();
+  var f = fields.find(function(ff) { return ff.id === fieldId; });
+  while (panel.firstChild) panel.removeChild(panel.firstChild);
+  panel.classList.add('open');
+
+  var lbl = document.createElement('div');
+  lbl.className = 'ep-label'; lbl.style.color = f.color;
+  lbl.textContent = f.label;
+  panel.appendChild(lbl);
+
+  var bd = document.createElement('div');
+  bd.className = 'field-bytes';
+  var isMac = (f.id === 'dest' || f.id === 'src');
+  f.bytes.forEach(function(b, i) {
+    var inp = document.createElement('input');
+    inp.className = 'byte-input' + (f.readonly ? ' readonly' : '');
+    inp.type = 'text'; inp.maxLength = 2;
+    inp.value = b.toString(16).toUpperCase().padStart(2, '0');
+    inp.dataset.field = f.id; inp.dataset.index = String(i);
+    inp.style.borderColor = f.color + '33';
+    if (f.readonly) { inp.readOnly = true; }
+    else {
+      inp.addEventListener('input', onByteEdit);
+      inp.addEventListener('focus', function() { this.select(); });
+    }
+    bd.appendChild(inp);
+    if (isMac && i < f.bytes.length - 1) {
+      var sep = document.createElement('span');
+      sep.className = 'byte-sep'; sep.textContent = ':'; bd.appendChild(sep);
+    }
+  });
+  panel.appendChild(bd);
+
+  var hint = document.createElement('span');
+  hint.className = 'ep-hint'; hint.textContent = f.hint;
+  panel.appendChild(hint);
+
+  // Show message input for payload
+  if (fieldId === 'payload') {
+    msgRow.style.display = 'flex';
+  } else {
+    msgRow.style.display = 'none';
+  }
+}
+
+function updateBarActive() {
+  var segs = document.querySelectorAll('.packet-seg');
+  segs.forEach(function(s) {
+    s.classList.toggle('seg-active', s.dataset.fieldId === activeFieldId);
+  });
+}
+
+function updateBarProgress() {
+  var ppb = W / waveBits.length;
+  var bitPos = playhead / ppb;
+  var bitOff = 0;
+  fields.forEach(function(f, fi) {
+    var fBits = f.bytes.length * 8;
+    var seg = document.querySelectorAll('.packet-seg')[fi];
+    if (!seg) return;
+    var prog = seg.querySelector('.seg-progress');
+    if (!prog) return;
+    if (bitPos >= bitOff + fBits) {
+      prog.style.width = '100%';
+    } else if (bitPos > bitOff) {
+      prog.style.width = (((bitPos - bitOff) / fBits) * 100) + '%';
+    } else {
+      prog.style.width = '0%';
+    }
+    bitOff += fBits;
+  });
+}
+
+function buildEditor() {
+  buildPacketBar();
+}
+
+function onByteEdit(e) {
+  var val = e.target.value.replace(/[^0-9a-fA-F]/g, '');
+  e.target.value = val.toUpperCase();
+  if (val.length === 2) {
+    var fld = fields.find(function(f) { return f.id === e.target.dataset.field; });
+    fld.bytes[parseInt(e.target.dataset.index)] = parseInt(val, 16);
+    if (fld.id === 'payload') syncMsgFromHex();
+    rebuildWave();
+    var next = e.target.nextElementSibling;
+    while (next && !next.classList.contains('byte-input')) next = next.nextElementSibling;
+    if (next) next.focus();
+  }
+}
+
+function syncMsgFromHex() {
+  var pl = fields.find(function(f) { return f.id === 'payload'; });
+  var txt = pl.bytes.map(function(b) { return b >= 32 && b <= 126 ? String.fromCharCode(b) : '.'; }).join('');
+  document.getElementById('msgInput').value = txt;
+  var rows = document.querySelectorAll('.packet-row');
+  rows.forEach(function(r) {
+    if (r.dataset.fieldId === 'payload') {
+      var h = r.querySelector('.field-hint');
+      if (h) h.textContent = '"' + txt + '"';
+    }
+  });
+}
+
+function syncHexFromMsg(text) {
+  var pl = fields.find(function(f) { return f.id === 'payload'; });
+  var nb = [];
+  for (var i = 0; i < text.length; i++) nb.push(text.charCodeAt(i) & 0xFF);
+  if (nb.length === 0) nb.push(0x00);
+  pl.bytes = nb;
+  buildEditor(); rebuildWave();
+  if (activeFieldId === 'payload') { activeFieldId = null; toggleFieldEdit('payload'); }
+}
+
+document.getElementById('msgInput').addEventListener('input', function() {
+  syncHexFromMsg(this.value || '\x00');
+});
+
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('.packet-bar') && !e.target.closest('.field-edit-panel') && !e.target.closest('.msg-row')) {
+    if (activeFieldId) {
+      var panel = document.getElementById('fieldEditPanel');
+      panel.classList.remove('open');
+      while (panel.firstChild) panel.removeChild(panel.firstChild);
+      document.getElementById('msgRow').style.display = 'none';
+      activeFieldId = null;
+      updateBarActive();
+    }
+  }
+});
+
+function fieldsToBits() {
+  var bits = [], colors = [];
+  fields.forEach(function(f) {
+    f.bytes.forEach(function(b) {
+      for (var bit = 7; bit >= 0; bit--) {
+        bits.push((b >> bit) & 1); colors.push(f.color);
+      }
+    });
+  });
+  return { bits: bits, colors: colors };
+}
+
+// ── Wave data (pre-computed at build time) ──
+var waveBits = [], waveColors = [];
+var sweepBaseY, sweepSigY, sweepPixColors = [];
+
+
+function rebuildWave() {
+  var data = fieldsToBits();
+  waveBits = data.bits; waveColors = data.colors;
+  W = Math.max(2400, waveBits.length * PIXELS_PER_BIT);
+  canvas.width = W;
+  var ppb = W / waveBits.length;
+  var wFreq = (0.8 * 2 * Math.PI) / ppb;
+  sweepBaseY = new Float32Array(W);
+  sweepSigY = new Float32Array(W);
+  sweepPixColors = [];
+  for (var x = 0; x < W; x++) {
+    var bi = Math.min(Math.floor(x * waveBits.length / W), waveBits.length - 1);
+    var t = x * wFreq;
+    sweepBaseY[x] = Math.sin(t);
+    var col = waveColors[bi];
+    var isPre = (col === '#8a7e5a' || col === '#6e8a5a');
+    sweepSigY[x] = Math.sin(t + ((!isPre && waveBits[bi] === 1) ? phaseShift : 0));
+    sweepPixColors[x] = col;
+  }
+
+  // Pre-compute wave peak positions
+  sigPeakXs = [];
+  sigPeakIsZero = [];
+  for (var px = 1; px < W - 1; px++) {
+    if (sweepSigY[px] > sweepSigY[px-1] && sweepSigY[px] >= sweepSigY[px+1] && sweepSigY[px] > 0.5) {
+      sigPeakXs.push(px);
+      var pbi = Math.min(Math.floor(px * waveBits.length / W), waveBits.length - 1);
+      sigPeakIsZero.push(waveBits[pbi] === 0);
+    }
+  }
+  nextPeakIdx = 0;
+
+  buildBinaryStream();
+  playhead = 0; currentBitIndex = -1; bgDirty = true;
+  lastSoundBit = -1;
+  lastTime = performance.now() / 1000;
+}
+
+// ── Binary stream display ──
+var bitSpans = [];
+function buildBinaryStream() {
+  while (binaryStreamEl.firstChild) binaryStreamEl.removeChild(binaryStreamEl.firstChild);
+  bitSpans = [];
+  fields.forEach(function(f) {
+    f.bytes.forEach(function(b) {
+      for (var bit = 7; bit >= 0; bit--) {
+        var s = document.createElement('span');
+        s.textContent = String((b >> bit) & 1);
+        s.style.color = f.color; s.style.opacity = '0.2';
+        binaryStreamEl.appendChild(s); bitSpans.push(s);
+      }
+      var sp = document.createElement('span');
+      sp.textContent = ' '; sp.style.color = '#181818';
+      binaryStreamEl.appendChild(sp);
+    });
+    var gap = document.createElement('span');
+    gap.textContent = ' '; binaryStreamEl.appendChild(gap);
+  });
+}
+
+var lastUpdatedPx = -1;
+function updateBinaryStream() {
+  var px = Math.floor(playhead);
+  if (px === lastUpdatedPx) return;
+  lastUpdatedPx = px;
+  var ppb = W / waveBits.length;
+  for (var i = 0; i < bitSpans.length; i++) {
+    var bitEnd = (i + 1) * ppb;
+    bitSpans[i].style.opacity = playhead >= bitEnd ? '1' : '0.2';
+  }
+  // Update timer — real WiFi timing (802.11b @ 1 Mbps = 1 µs/bit)
+  var timerEl = document.getElementById('timer');
+  if (timerEl) {
+    var bitPos = playhead / (W / waveBits.length);
+    var ns = bitPos * 1000; // 1 bit = 1 µs = 1000 ns
+    if (ns < 1000) {
+      timerEl.textContent = Math.round(ns) + ' ns';
+    } else if (ns < 1000000) {
+      timerEl.textContent = (ns / 1000).toFixed(1) + ' µs';
+    } else {
+      timerEl.textContent = (ns / 1000000).toFixed(2) + ' ms';
+    }
+  }
+}
+
+// ── Animation state ──
+var playhead = 0, playing = true, speed = 1, currentBitIndex = -1;
+var repeating = false;
+var lastTime = 0;
+var sigPeakXs = [];
+var sigPeakIsZero = [];
+var nextPeakIdx = 0;
+var lastShiftState = false;
+var shiftFlashTime = 0; // timestamp when last shift happened
+
+function getPxPerSecond() {
+  return (W / waveBits.length) * 5 * speed;
+}
+
+// ── Background cache (offscreen canvas) ──
+var bgCanvas = document.createElement('canvas');
+bgCanvas.height = H;
+var bgCtx = bgCanvas.getContext('2d');
+var bgDirty = true;
+
+function renderBackground() {
+  bgCanvas.width = W;
+  bgCtx.clearRect(0, 0, W, H);
+  var midY = H / 2, amp = 80, bitOff = 0;
+  var ppb = W / waveBits.length;
+  var pps = ppb * 5; // pixels per second at speed=1 (matches getPxPerSecond)
+
+  // Field background bands
+  fields.forEach(function(f) {
+    var s = (bitOff / waveBits.length) * W;
+    var e = ((bitOff + f.bytes.length * 8) / waveBits.length) * W;
+    bgCtx.fillStyle = f.color; bgCtx.globalAlpha = 0.025;
+    bgCtx.fillRect(s, 0, e - s, H); bgCtx.globalAlpha = 1;
+    bitOff += f.bytes.length * 8;
+  });
+
+  // ── Timeline ruler (bottom) — real WiFi timing (1 Mbps = 1 µs/bit) ──
+  var nsPerPx = (waveBits.length * 1000) / W; // total ns / total px
+  // Choose tick interval in ns
+  var tickIntervals = [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000];
+  var tickNs = 1000;
+  for (var ti = 0; ti < tickIntervals.length; ti++) {
+    if (tickIntervals[ti] / nsPerPx >= 40) { tickNs = tickIntervals[ti]; break; }
+  }
+
+  bgCtx.font = '300 8px DM Mono';
+  bgCtx.textAlign = 'center';
+
+  var totalNs = waveBits.length * 1000;
+  for (var ns = 0; ns <= totalNs; ns += tickNs) {
+    var tx = (ns / totalNs) * W;
+    if (tx > W) break;
+
+    bgCtx.strokeStyle = '#444';
+    bgCtx.lineWidth = 1;
+    bgCtx.globalAlpha = 0.8;
+    bgCtx.beginPath();
+    bgCtx.moveTo(tx, H - 3);
+    bgCtx.lineTo(tx, H - 10);
+    bgCtx.stroke();
+
+    bgCtx.fillStyle = '#666';
+    bgCtx.globalAlpha = 1;
+    if (ns < 1000) {
+      bgCtx.fillText(ns + 'ns', tx, H - 12);
+    } else if (ns < 1000000) {
+      var us2 = ns / 1000;
+      bgCtx.fillText((us2 % 1 === 0 ? us2.toFixed(0) : us2.toFixed(1)) + 'µs', tx, H - 12);
+    } else {
+      var ms2 = ns / 1000000;
+      bgCtx.fillText(ms2.toFixed(1) + 'ms', tx, H - 12);
+    }
+  }
+  bgCtx.globalAlpha = 1;
+
+  // ── Bit boundaries (top ruler) ──
+  bgCtx.font = '300 7px DM Mono';
+  bgCtx.textAlign = 'center';
+  for (var b = 0; b < waveBits.length; b++) {
+    var bx = b * ppb;
+    // Thin vertical line at bit boundary
+    bgCtx.strokeStyle = '#2a2a2a';
+    bgCtx.lineWidth = 1;
+    bgCtx.globalAlpha = 0.7;
+    bgCtx.beginPath();
+    bgCtx.moveTo(bx, 20);
+    bgCtx.lineTo(bx, H - 20);
+    bgCtx.stroke();
+    bgCtx.globalAlpha = 1;
+
+    // Bit number every 8 bits (byte boundary)
+    if (b % 8 === 0) {
+      bgCtx.fillStyle = '#555';
+      bgCtx.globalAlpha = 1;
+      bgCtx.fillText('b' + b, bx + ppb * 4, 26);
+      bgCtx.globalAlpha = 1;
+    }
+  }
+
+  // ── Wave cycle markers ──
+  // Small dots at each baseline wave peak to show the clock
+  for (var cx = 1; cx < W - 1; cx++) {
+    if (sweepBaseY[cx] > sweepBaseY[cx-1] && sweepBaseY[cx] >= sweepBaseY[cx+1] && sweepBaseY[cx] > 0.9) {
+      bgCtx.fillStyle = '#666';
+      bgCtx.globalAlpha = 0.7;
+      bgCtx.beginPath();
+      bgCtx.arc(cx, midY - amp - 8, 2, 0, Math.PI * 2);
+      bgCtx.fill();
+      bgCtx.globalAlpha = 1;
+    }
+  }
+
+  // ── Baseline wave (dashed) ──
+  bgCtx.strokeStyle = '#5a5a5a'; bgCtx.lineWidth = 1.5;
+  bgCtx.setLineDash([4, 4]); bgCtx.globalAlpha = 0.6;
+  bgCtx.beginPath();
+  for (var x = 0; x < W; x++) {
+    var y = midY - sweepBaseY[x] * amp;
+    x === 0 ? bgCtx.moveTo(x, y) : bgCtx.lineTo(x, y);
+  }
+  bgCtx.stroke(); bgCtx.setLineDash([]); bgCtx.globalAlpha = 1;
+  bgDirty = false;
+}
+
+// ── Draw (viewport-clipped) ──
+function draw() {
+  if (bgDirty) renderBackground();
+  // Only draw the visible region + small margin
+  var vl = Math.max(0, canvasWrap.scrollLeft - 50);
+  var vr = Math.min(W, canvasWrap.scrollLeft + VIEW_W + 50);
+
+  ctx.clearRect(vl, 0, vr - vl, H);
+  ctx.drawImage(bgCanvas, vl, 0, vr - vl, H, vl, 0, vr - vl, H);
+  var midY = H / 2, amp = 80, bitOff = 0;
+  var ppb = W / waveBits.length;
+
+  fields.forEach(function(f) {
+    var s = (bitOff / waveBits.length) * W;
+    var e = ((bitOff + f.bytes.length * 8) / waveBits.length) * W;
+    if (e > vl && s < vr) {
+      ctx.font = '300 9px DM Mono'; ctx.textAlign = 'center';
+      ctx.fillStyle = f.color;
+      ctx.globalAlpha = ((s + e) / 2) < playhead ? 0.7 : 0.2;
+      ctx.fillText(f.label.toLowerCase(), (s + e) / 2, 15);
+      ctx.globalAlpha = 1;
+    }
+    bitOff += f.bytes.length * 8;
+  });
+
+  // Tick markers: only in viewport, up to playhead
+  for (var ti = 0; ti < sigPeakXs.length; ti++) {
+    var tx = sigPeakXs[ti];
+    if (tx > playhead) break;
+    if (tx < vl) continue;
+    if (tx > vr) break;
+    var tbi = Math.min(Math.floor(tx * waveBits.length / W), waveBits.length - 1);
+    var tcol = waveColors[tbi];
+    ctx.strokeStyle = tcol; ctx.lineWidth = 1; ctx.globalAlpha = 0.12;
+    ctx.beginPath(); ctx.moveTo(tx, midY - amp - 4); ctx.lineTo(tx, midY + amp + 4); ctx.stroke();
+    ctx.fillStyle = tcol; ctx.globalAlpha = 0.7;
+    ctx.beginPath(); ctx.arc(tx, midY - amp - 8, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.font = '500 7px DM Mono'; ctx.textAlign = 'center';
+    ctx.fillStyle = tcol; ctx.globalAlpha = 0.5;
+    ctx.fillText(String(waveBits[tbi]), tx, midY - amp - 15);
+    ctx.globalAlpha = 1;
+  }
+
+  // Receiver sample points: only in viewport
+  var startBit = Math.max(0, Math.floor(vl / ppb) - 1);
+  var endBit = Math.min(waveBits.length, Math.ceil(vr / ppb) + 1);
+  for (var si = startBit; si < endBit; si++) {
+    var sx = Math.floor((si + 0.5) * ppb);
+    if (sx > playhead) break;
+    if (sx >= W) break;
+    var sby = midY - sweepBaseY[sx] * amp;
+    var ssy = midY - sweepSigY[sx] * amp;
+    var scol = waveColors[si];
+    var isPre = (scol === '#8a7e5a' || scol === '#6e8a5a');
+    var shifted = (!isPre && waveBits[si] === 1);
+    ctx.fillStyle = '#555'; ctx.globalAlpha = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(sx, sby - 5); ctx.lineTo(sx + 3.5, sby);
+    ctx.lineTo(sx, sby + 5); ctx.lineTo(sx - 3.5, sby);
+    ctx.closePath(); ctx.fill();
+    if (shifted) {
+      ctx.strokeStyle = '#e85050'; ctx.lineWidth = 1; ctx.globalAlpha = 0.4;
+      ctx.setLineDash([2, 2]);
+      ctx.beginPath(); ctx.moveTo(sx, sby); ctx.lineTo(sx, ssy); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#e85050'; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.6;
+      ctx.beginPath();
+      ctx.moveTo(sx - 4, midY + amp + 10); ctx.lineTo(sx + 4, midY + amp + 18);
+      ctx.moveTo(sx + 4, midY + amp + 10); ctx.lineTo(sx - 4, midY + amp + 18);
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = '#50e870'; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.5;
+      ctx.beginPath();
+      ctx.moveTo(sx - 4, midY + amp + 14); ctx.lineTo(sx - 1, midY + amp + 18);
+      ctx.lineTo(sx + 5, midY + amp + 9); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Signal wave: only draw visible portion
+  if (playhead > 1) {
+    var wStart = Math.max(0, Math.floor(vl));
+    var wEnd = Math.min(Math.floor(playhead), W - 1, Math.floor(vr));
+    if (wEnd > wStart) {
+      ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      var rc = sweepPixColors[wStart] || '#555';
+      ctx.strokeStyle = rc; ctx.beginPath();
+      ctx.moveTo(wStart, midY - sweepSigY[wStart] * amp);
+      for (var x = wStart + 1; x <= wEnd; x++) {
+        if (sweepPixColors[x] !== rc) {
+          ctx.stroke(); rc = sweepPixColors[x]; ctx.strokeStyle = rc;
+          ctx.beginPath(); ctx.moveTo(x - 1, midY - sweepSigY[x - 1] * amp);
+        }
+        ctx.lineTo(x, midY - sweepSigY[x] * amp);
+      }
+      ctx.stroke();
+    }
+  }
+
+  if (playhead < W && playhead >= vl && playhead <= vr) {
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.globalAlpha = 0.2;
+    ctx.beginPath(); ctx.moveTo(playhead, 22); ctx.lineTo(playhead, H - 8); ctx.stroke();
+    ctx.globalAlpha = 1;
+    var px = Math.min(Math.floor(playhead), W - 1);
+    ctx.fillStyle = '#fff'; ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    ctx.arc(playhead, midY - sweepSigY[px] * amp, 3, 0, Math.PI * 2);
+    ctx.fill(); ctx.globalAlpha = 1;
+  } else if (playhead >= W) {
+    var cmid = canvasWrap.scrollLeft + VIEW_W / 2;
+    ctx.font = '300 11px DM Mono'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#555';
+    ctx.fillText('transmission complete', cmid, H - 38);
+  }
+  drawCircuit();
+}
+
+// ── Circuit diagram ──
+var circuitCanvas = document.getElementById('circuit');
+var cctx = circuitCanvas.getContext('2d');
+
+function drawCircuit() {
+  var cw = 800, ch = 160;
+  cctx.clearRect(0, 0, cw, ch);
+
+  var ppb = W / waveBits.length;
+  var bi = Math.min(Math.floor(playhead / ppb), waveBits.length - 1);
+  if (bi < 0) bi = 0;
+  var col = waveColors[bi] || '#555';
+  var isPre = (col === '#8a7e5a' || col === '#6e8a5a');
+  var bitVal = waveBits[bi];
+  var shifted = (!isPre && bitVal === 1);
+  var phase = shifted ? 180 : 0;
+  var active = playing || playhead > 0;
+
+  var cy = 72; // vertical center for all components
+
+  cctx.font = '300 8px DM Mono';
+  cctx.textAlign = 'center';
+
+  // ── Data register ──
+  var drx = 100;
+  cctx.strokeStyle = active ? col + '55' : '#282828';
+  cctx.lineWidth = 1;
+  cctx.strokeRect(drx - 45, cy - 22, 90, 44);
+  cctx.font = '300 7px DM Mono';
+  cctx.fillStyle = '#555'; cctx.letterSpacing = '1px';
+  cctx.fillText('DATA IN', drx, cy - 30);
+
+  cctx.letterSpacing = '0px';
+  cctx.font = '500 22px DM Mono';
+  cctx.fillStyle = active ? col : '#333';
+  cctx.globalAlpha = active ? 1 : 0.4;
+  cctx.fillText(active ? String(bitVal) : '-', drx, cy + 10);
+  cctx.globalAlpha = 1;
+
+  // Field label
+  cctx.font = '300 8px DM Mono';
+  cctx.fillStyle = col; cctx.globalAlpha = 0.7;
+  var fieldName = '';
+  var bo = 0;
+  for (var fi = 0; fi < fields.length; fi++) {
+    var fEnd = bo + fields[fi].bytes.length * 8;
+    if (bi < fEnd) { fieldName = fields[fi].label; break; }
+    bo = fEnd;
+  }
+  cctx.fillText(fieldName.toLowerCase(), drx, cy + 34);
+  cctx.globalAlpha = 1;
+
+  // ── Wire: data → phase shifter ──
+  var w1s = drx + 47, w1e = 235;
+  cctx.strokeStyle = active ? col : '#222';
+  cctx.lineWidth = active ? 1.5 : 1;
+  cctx.globalAlpha = active ? 0.5 : 0.2;
+  cctx.beginPath(); cctx.moveTo(w1s, cy); cctx.lineTo(w1e, cy); cctx.stroke();
+  cctx.beginPath(); cctx.moveTo(w1e - 5, cy - 4); cctx.lineTo(w1e, cy); cctx.lineTo(w1e - 5, cy + 4); cctx.stroke();
+  cctx.globalAlpha = 1;
+
+  // ── Phase shifter ──
+  var psx = 300;
+  var psActive = active && shifted;
+  var psFlashAge = (performance.now() - shiftFlashTime) / 1000;
+  var psFlashing = psFlashAge < 0.6 && shiftFlashTime > 0;
+
+  // Flash on transition: clean fill fade + crisp border
+  var flashColor = lastShiftState ? '#e85050' : '#50e870';
+  if (psFlashing) {
+    var ease = 1 - Math.pow(psFlashAge / 0.6, 2); // quadratic ease-out
+    // Subtle background fill
+    cctx.fillStyle = flashColor;
+    cctx.globalAlpha = ease * 0.08;
+    cctx.fillRect(psx - 55, cy - 22, 110, 44);
+    cctx.globalAlpha = 1;
+  }
+
+  // Border: smooth transition from flash color back to resting
+  if (psFlashing) {
+    cctx.strokeStyle = flashColor;
+    cctx.lineWidth = 1 + (1 - psFlashAge / 0.6) * 0.5;
+  } else {
+    cctx.strokeStyle = psActive ? '#e85050' : '#282828';
+    cctx.lineWidth = psActive ? 1.5 : 1;
+  }
+  cctx.strokeRect(psx - 55, cy - 22, 110, 44);
+
+  cctx.font = '300 7px DM Mono';
+  cctx.fillStyle = '#555'; cctx.letterSpacing = '1px';
+  cctx.fillText('PHASE SHIFTER', psx, cy - 30);
+
+  cctx.letterSpacing = '0px';
+  cctx.font = '500 18px DM Mono';
+  cctx.fillStyle = psActive ? '#e85050' : '#50e870';
+  cctx.globalAlpha = active ? 1 : 0.4;
+  cctx.fillText(phase + '°', psx, cy + 7);
+  cctx.globalAlpha = 1;
+
+  cctx.font = '300 8px DM Mono';
+  cctx.fillStyle = psActive ? '#e85050' : '#50e870';
+  cctx.globalAlpha = 0.6;
+  cctx.fillText(psActive ? 'shifted' : 'pass-through', psx, cy + 34);
+  cctx.globalAlpha = 1;
+
+  // ── Wire: phase shifter → output ──
+  var w2s = psx + 62, w2e = 430;
+  cctx.strokeStyle = (psFlashing && active) ? flashColor : (active ? '#444' : '#222');
+  cctx.lineWidth = active ? 1.5 : 1;
+  cctx.globalAlpha = (psFlashing && active) ? 0.7 : (active ? 0.5 : 0.2);
+  cctx.beginPath(); cctx.moveTo(w2s, cy); cctx.lineTo(w2e, cy); cctx.stroke();
+  cctx.beginPath(); cctx.moveTo(w2e - 5, cy - 4); cctx.lineTo(w2e, cy); cctx.lineTo(w2e - 5, cy + 4); cctx.stroke();
+  cctx.globalAlpha = 1;
+
+  // ── Output waveform ──
+  var ox = 500, ow = 110, oamp = 16;
+  cctx.strokeStyle = '#282828'; cctx.lineWidth = 1;
+  cctx.strokeRect(ox - ow/2 - 10, cy - 22, ow + 20, 44);
+  cctx.font = '300 7px DM Mono';
+  cctx.fillStyle = '#555'; cctx.letterSpacing = '1px';
+  cctx.fillText('OUTPUT', ox, cy - 30);
+
+  if (active) {
+    // Baseline reference
+    cctx.strokeStyle = '#5a5a5a'; cctx.lineWidth = 1; cctx.globalAlpha = 0.25;
+    cctx.setLineDash([2, 3]);
+    cctx.beginPath();
+    for (var wx2 = 0; wx2 < ow; wx2++) {
+      var wy2 = cy - Math.sin((wx2 / ow) * Math.PI * 3.5) * oamp;
+      wx2 === 0 ? cctx.moveTo(ox - ow/2 + wx2, wy2) : cctx.lineTo(ox - ow/2 + wx2, wy2);
+    }
+    cctx.stroke();
+    cctx.setLineDash([]);
+
+    // Signal wave
+    var phaseRad = shifted ? Math.PI : 0;
+    cctx.strokeStyle = col; cctx.lineWidth = 2; cctx.globalAlpha = 0.9;
+    cctx.beginPath();
+    for (var wx = 0; wx < ow; wx++) {
+      var wy = cy - Math.sin((wx / ow) * Math.PI * 3.5 + phaseRad) * oamp;
+      wx === 0 ? cctx.moveTo(ox - ow/2 + wx, wy) : cctx.lineTo(ox - ow/2 + wx, wy);
+    }
+    cctx.stroke();
+    cctx.globalAlpha = 1;
+  }
+
+  // ── Wire: output → antenna ──
+  var w3s = ox + ow/2 + 14, w3e = 660;
+  cctx.strokeStyle = active ? '#444' : '#222';
+  cctx.lineWidth = active ? 1.5 : 1;
+  cctx.globalAlpha = active ? 0.5 : 0.2;
+  cctx.beginPath(); cctx.moveTo(w3s, cy); cctx.lineTo(w3e, cy); cctx.stroke();
+  cctx.beginPath(); cctx.moveTo(w3e - 5, cy - 4); cctx.lineTo(w3e, cy); cctx.lineTo(w3e - 5, cy + 4); cctx.stroke();
+  cctx.globalAlpha = 1;
+
+  // ── Antenna (vertical dipole with current flow) ──
+  var ax = 700, ay = cy;
+  var sigVal = 0;
+  if (active && playhead > 0 && playhead < W) {
+    var apx = Math.min(Math.floor(playhead), W - 1);
+    sigVal = sweepSigY[apx];
+  }
+
+  // Label
+  cctx.font = '300 7px DM Mono';
+  cctx.fillStyle = '#555'; cctx.letterSpacing = '1px';
+  cctx.fillText('ANTENNA', ax, cy - 42);
+
+  // The antenna is a vertical metal rod
+  // Current flows UP and DOWN through it — that's what makes the EM wave
+  var rodTop = ay - 30, rodBot = ay + 24, rodMid = ay - 3;
+
+  // Rod (two halves — wobble on phase shift)
+  var antFlashAge2 = (performance.now() - shiftFlashTime) / 1000;
+  var wobble = 0;
+  if (antFlashAge2 < 0.4 && shiftFlashTime > 0) {
+    wobble = Math.sin(antFlashAge2 * Math.PI * 12) * 4 * Math.max(0, 1 - antFlashAge2 * 2.5);
+  }
+
+  cctx.strokeStyle = active ? '#999' : '#444';
+  cctx.lineWidth = 3;
+  cctx.lineCap = 'round';
+  cctx.beginPath(); cctx.moveTo(ax + wobble, rodTop); cctx.lineTo(ax, rodMid - 3); cctx.stroke();
+  cctx.beginPath(); cctx.moveTo(ax, rodMid + 3); cctx.lineTo(ax - wobble, rodBot); cctx.stroke();
+
+  // Feed gap in the middle (where signal enters)
+  var antFlashAge = (performance.now() - shiftFlashTime) / 1000;
+  var antFlashing = antFlashAge < 0.6 && shiftFlashTime > 0;
+  var antFlashA = antFlashing ? Math.max(0, 1 - antFlashAge * 2) : 0;
+  var flashCol = lastShiftState ? '#e85050' : '#50e870';
+
+  cctx.strokeStyle = active ? col : '#333';
+  cctx.lineWidth = 1.5;
+  cctx.beginPath(); cctx.moveTo(ax - 6, rodMid); cctx.lineTo(ax + 6, rodMid); cctx.stroke();
+
+  // Feed point — flashes big on phase shift
+  var feedR = antFlashing ? 3 + antFlashA * 4 : 3;
+  cctx.fillStyle = antFlashing ? flashCol : (active ? col : '#333');
+  cctx.globalAlpha = active ? (antFlashing ? 0.4 + antFlashA * 0.6 : 0.8) : 0.4;
+  cctx.beginPath(); cctx.arc(ax, rodMid, feedR, 0, Math.PI * 2); cctx.fill();
+
+  // Outer glow ring on flash
+  if (antFlashing) {
+    cctx.strokeStyle = flashCol;
+    cctx.lineWidth = 2;
+    cctx.globalAlpha = antFlashA * 0.3;
+    cctx.beginPath(); cctx.arc(ax, rodMid, 3 + antFlashA * 10, 0, Math.PI * 2); cctx.stroke();
+  }
+  cctx.globalAlpha = 1;
+
+  // Tip caps (follow wobble)
+  cctx.fillStyle = active ? '#ccc' : '#555';
+  cctx.beginPath(); cctx.arc(ax + wobble, rodTop, 3, 0, Math.PI * 2); cctx.fill();
+  cctx.beginPath(); cctx.arc(ax - wobble, rodBot, 2.5, 0, Math.PI * 2); cctx.fill();
+
+  // Current flow arrows — electrons rushing up or down the rod
+  // sigVal > 0 = current flows up, sigVal < 0 = current flows down
+  if (active && Math.abs(sigVal) > 0.15) {
+    var flowDir = sigVal > 0 ? -1 : 1; // -1 = up, 1 = down
+    var flowStrength = Math.abs(sigVal);
+
+    // Arrow on top half
+    var arrowY1 = rodMid - 10 + flowDir * 8;
+    cctx.strokeStyle = col;
+    cctx.lineWidth = 1.5;
+    cctx.globalAlpha = flowStrength * 0.7;
+    cctx.beginPath();
+    cctx.moveTo(ax, arrowY1 - flowDir * 6);
+    cctx.lineTo(ax, arrowY1 + flowDir * 6);
+    cctx.stroke();
+    cctx.beginPath();
+    cctx.moveTo(ax - 3, arrowY1 + flowDir * 3);
+    cctx.lineTo(ax, arrowY1 + flowDir * 6);
+    cctx.lineTo(ax + 3, arrowY1 + flowDir * 3);
+    cctx.stroke();
+
+    // Arrow on bottom half
+    var arrowY2 = rodMid + 10 + flowDir * 8;
+    cctx.beginPath();
+    cctx.moveTo(ax, arrowY2 - flowDir * 6);
+    cctx.lineTo(ax, arrowY2 + flowDir * 6);
+    cctx.stroke();
+    cctx.beginPath();
+    cctx.moveTo(ax - 3, arrowY2 + flowDir * 3);
+    cctx.lineTo(ax, arrowY2 + flowDir * 6);
+    cctx.lineTo(ax + 3, arrowY2 + flowDir * 3);
+    cctx.stroke();
+    cctx.globalAlpha = 1;
+
+    // + and - charge labels at rod ends
+    cctx.font = '700 10px DM Mono';
+    cctx.globalAlpha = flowStrength * 0.6;
+    if (sigVal > 0) {
+      cctx.fillStyle = '#e85050'; cctx.fillText('+', ax + 12, rodTop + 4);
+      cctx.fillStyle = '#5088e8'; cctx.fillText('–', ax + 12, rodBot + 4);
+    } else {
+      cctx.fillStyle = '#5088e8'; cctx.fillText('–', ax + 12, rodTop + 4);
+      cctx.fillStyle = '#e85050'; cctx.fillText('+', ax + 12, rodBot + 4);
+    }
+    cctx.globalAlpha = 1;
+  }
+
+  // EM radiation — concentric arcs from the rod center
+  if (active && Math.abs(sigVal) > 0.2) {
+    var emAlpha = Math.abs(sigVal) * 0.25;
+    cctx.strokeStyle = col; cctx.lineWidth = 1;
+    for (var ri = 1; ri <= 4; ri++) {
+      cctx.globalAlpha = emAlpha - ri * 0.05;
+      if (cctx.globalAlpha <= 0) break;
+      var rr = 6 + ri * 11;
+      // Left side
+      cctx.beginPath();
+      cctx.arc(ax, rodMid, rr, Math.PI * 0.6, Math.PI * 1.4);
+      cctx.stroke();
+      // Right side
+      cctx.beginPath();
+      cctx.arc(ax, rodMid, rr, -Math.PI * 0.4, Math.PI * 0.4);
+      cctx.stroke();
+    }
+    cctx.globalAlpha = 1;
+  }
+
+  cctx.lineCap = 'butt';
+
+  // ── Bottom: bit counter ──
+  cctx.font = '400 9px DM Mono';
+  cctx.fillStyle = col; cctx.globalAlpha = 0.7; cctx.textAlign = 'left';
+  cctx.fillText('bit ' + (bi + 1) + ' / ' + waveBits.length, 20, ch - 6);
+  cctx.textAlign = 'right';
+  var byteIdx = Math.floor(bi / 8);
+  var byteTotal = Math.ceil(waveBits.length / 8);
+  cctx.fillStyle = col;
+  cctx.fillText('byte ' + (byteIdx + 1) + ' / ' + byteTotal, cw - 20, ch - 6);
+  cctx.globalAlpha = 1;
+  cctx.textAlign = 'center';
+}
+
+// ── Animation loop ──
+function loop() {
+  if (playing && playhead < W) {
+    var now = performance.now() / 1000;
+    var dt = now - lastTime;
+    lastTime = now;
+
+    var oldPlayhead = playhead;
+    playhead += dt * getPxPerSecond();
+    if (playhead >= W) playhead = W;
+
+    // Binary stream: which bit is the playhead on?
+    var ppb = W / waveBits.length;
+    var nb = Math.min(Math.floor(playhead / ppb), waveBits.length - 1);
+    if (nb !== currentBitIndex) {
+      currentBitIndex = nb;
+      // Detect phase shift transitions
+      var nbCol = waveColors[nb] || '';
+      var nbPre = (nbCol === '#8a7e5a' || nbCol === '#6e8a5a');
+      var nbShifted = (!nbPre && waveBits[nb] === 1);
+      if (nbShifted !== lastShiftState) {
+        shiftFlashTime = performance.now();
+        lastShiftState = nbShifted;
+      }
+      if (soundEnabled && audioCtx) playBitTick();
+    }
+    updateBinaryStream(); updateBarProgress();
+
+    // Sound: one tick per wave peak
+    if (soundEnabled && audioCtx) {
+      while (nextPeakIdx < sigPeakXs.length && sigPeakXs[nextPeakIdx] <= playhead) {
+        if (sigPeakXs[nextPeakIdx] >= oldPlayhead) {
+          var tpbi = Math.min(Math.floor(sigPeakXs[nextPeakIdx] * waveBits.length / W), waveBits.length - 1);
+          var tpCol = waveColors[tpbi] || '';
+          var tpPre = (tpCol === '#8a7e5a' || tpCol === '#6e8a5a');
+          playTick(!tpPre && waveBits[tpbi] === 1);
+        }
+        nextPeakIdx++;
+      }
+    }
+  } else if (playing && playhead >= W && repeating) {
+    playhead = 0; currentBitIndex = -1; nextPeakIdx = 0;
+    lastUpdatedPx = -1; lastShiftState = false;
+    buildBinaryStream();
+    lastTime = performance.now() / 1000;
+  } else if (playing) {
+    lastTime = performance.now() / 1000;
+  }
+  draw(); updateBarProgress();
+  var st = Math.max(0, playhead - VIEW_W * 0.35);
+  canvasWrap.scrollLeft = Math.min(st, W - VIEW_W);
+  requestAnimationFrame(loop);
+}
+
+// ── Controls ──
+function syncButtons() {
+  document.getElementById('btnPlay').textContent = playing ? 'Pause' : 'Play';
+  document.getElementById('btnPlay').classList.toggle('active', playing);
+  document.getElementById('btnSound').classList.toggle('active', soundEnabled);
+  // icon stays the same
+  document.getElementById('btnRepeat').classList.toggle('active', repeating);
+}
+
+document.getElementById('btnPlay').addEventListener('click', function() {
+  if (playhead >= W) {
+    playhead = 0; playing = true; currentBitIndex = -1;
+    lastActiveBit = -2; nextPeakIdx = 0;
+    buildBinaryStream();
+    lastTime = performance.now() / 1000;
+    syncButtons(); return;
+  }
+  playing = !playing;
+  if (playing) lastTime = performance.now() / 1000;
+  syncButtons();
+});
+
+document.getElementById('btnStep').addEventListener('click', function() {
+  playing = false;
+  var ppb = W / waveBits.length;
+  var nextBit = Math.floor(playhead / ppb) + 1;
+  if (nextBit >= waveBits.length) { playhead = W; }
+  else { playhead = nextBit * ppb; }
+  syncPlayheadState();
+  syncButtons();
+});
+
+document.getElementById('btnReset').addEventListener('click', function() {
+  playhead = 0; playing = true;
+  speed = parseFloat(document.getElementById('speedSlider').value);
+  currentBitIndex = -1; lastActiveBit = -2;
+  nextPeakIdx = 0;
+  buildBinaryStream();
+  lastTime = performance.now() / 1000;
+  syncButtons();
+});
+
+document.getElementById('btnSound').addEventListener('click', function() {
+  soundEnabled = !soundEnabled;
+  if (soundEnabled) initAudio();
+  syncButtons();
+});
+
+document.getElementById('btnRepeat').addEventListener('click', function() {
+  repeating = !repeating;
+  syncButtons();
+});
+
+var speedSlider = document.getElementById('speedSlider');
+var speedLabel = document.getElementById('speedLabel');
+speedSlider.addEventListener('input', function() {
+  speed = parseFloat(this.value);
+  speedLabel.textContent = speed.toFixed(1) + 'x';
+});
+
+var zoomSlider = document.getElementById('zoomSlider');
+var zoomLabel = document.getElementById('zoomLabel');
+zoomSlider.addEventListener('input', function() {
+  zoom = parseFloat(this.value);
+  zoomLabel.textContent = zoom.toFixed(zoom % 1 === 0 ? 0 : 1) + 'x';
+  PIXELS_PER_BIT = Math.round(BASE_PPB * zoom);
+  var oldRatio = playhead / W;
+  rebuildWave();
+  playhead = oldRatio * W;
+  syncPlayheadState();
+});
+
+// ── Scrub (drag to seek) ──
+var scrubbing = false;
+var scrubStartX = 0;
+var scrubStartPlayhead = 0;
+
+function syncPlayheadState() {
+  playhead = Math.max(0, Math.min(playhead, W));
+  nextPeakIdx = 0;
+  while (nextPeakIdx < sigPeakXs.length && sigPeakXs[nextPeakIdx] < playhead) nextPeakIdx++;
+  var ppb = W / waveBits.length;
+  currentBitIndex = Math.min(Math.floor(playhead / ppb), waveBits.length - 1);
+  lastUpdatedPx = -1;
+  updateBinaryStream();
+  updateBarProgress();
+}
+
+canvasWrap.addEventListener('mousedown', function(e) {
+  e.preventDefault();
+  scrubbing = true;
+  scrubStartX = e.clientX;
+  scrubStartPlayhead = playhead;
+  playing = false;
+  syncButtons();
+});
+
+window.addEventListener('mousemove', function(e) {
+  if (!scrubbing) return;
+  e.preventDefault();
+  // Dragging across the full 800px viewport = full wave width
+  var dx = e.clientX - scrubStartX;
+  playhead = scrubStartPlayhead + dx * (W / VIEW_W);
+  syncPlayheadState();
+});
+
+window.addEventListener('mouseup', function() {
+  if (!scrubbing) return;
+  scrubbing = false;
+});
+
+// ── Init ──
+buildEditor();
+rebuildWave();
+syncButtons();
+lastTime = performance.now() / 1000;
+loop();
+</script>
+</body>
+</html>
